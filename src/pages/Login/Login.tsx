@@ -10,60 +10,60 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-} from "react-native"
-import { useState } from "react"
-import { useNavigation } from "@react-navigation/native"
-import { supabase } from "../../../supbaseClient"
-import { useFavorites } from "../../components/FavoritesContext"
+} from "react-native";
+import { useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import { supabase } from "../../../supbaseClient";
+import { useFavorites } from "../../components/FavoritesContext";
 
 const Login = () => {
-  const navigation = useNavigation()
+  const navigation = useNavigation();
 
   // State management
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [loginMethod, setLoginMethod] = useState("password") // 'password' | 'email_otp' | 'sms_otp'
-  const [emailOtpSent, setEmailOtpSent] = useState(false)
-  const [emailOtpCode, setEmailOtpCode] = useState("")
-  const [smsPhone, setSmsPhone] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginMethod, setLoginMethod] = useState("password"); // 'password' | 'email_otp' | 'sms_otp'
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [smsPhone, setSmsPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-
-  const { setCurrentUser } = useFavorites()
+  const { setCurrentUser } = useFavorites();
 
   const handleForgotPassword = () => {
-    navigation.navigate("ForgotPassword")
-  }
+    navigation.navigate("ForgotPassword");
+  };
 
   const handleRegister = () => {
-    navigation.navigate("Register")
-  }
+    navigation.navigate("Register");
+  };
 
   const showToast = (message, type = "error") => {
-    Alert.alert(type === "error" ? "Error" : "Success", message)
-  }
+    Alert.alert(type === "error" ? "Error" : "Success", message);
+  };
 
   const handlePasswordLogin = async () => {
     if (!email || !password) {
-      showToast("Please enter both email and password")
-      return
+      showToast("Please enter both email and password");
+      return;
     }
 
     try {
-      setLoading(true)
+      setLoading(true);
 
       // Authenticate against Supabase Auth
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
+      const { data: signInData, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
 
-      if (signInError) throw signInError
+      if (signInError) throw signInError;
 
-      const authUser = signInData.user
+      const authUser = signInData.user;
       if (!authUser) {
-        throw new Error("No authenticated user returned")
+        throw new Error("No authenticated user returned");
       }
 
       // Fetch profile from public.users using auth user id (FK)
@@ -71,197 +71,204 @@ const Login = () => {
         .from("users")
         .select("*")
         .eq("id", authUser.id)
-        .maybeSingle()
+        .maybeSingle();
 
-      if (profileError) throw profileError
+      if (profileError) throw profileError;
 
       // Check role before proceeding
       if (!profile?.role) {
-        throw new Error("No role assigned to this account")
+        throw new Error("No role assigned to this account");
       }
 
       // NEW: Check if user is banned
       if (profile.role === "banned") {
         // Sign out the user immediately
-        await supabase.auth.signOut()
-        showToast("Your account has been banned. Please contact support for assistance.", "error")
-        return
+        await supabase.auth.signOut();
+        showToast(
+          "Your account has been banned. If you believe this was a mistake or wish to appeal, please contact our support team at rentall@gmail.com with your registered email.",
+          "error"
+        );
+        return;
       }
 
       if (profile.role === "admin") {
         // Sign out the user immediately
-        await supabase.auth.signOut()
-        showToast("Admin account is not available in mobile", "warning")
-        return
+        await supabase.auth.signOut();
+        showToast("Admin account is not available in mobile", "warning");
+        return;
       }
 
       if (profile.role === "unverified") {
         // Sign out unverified users too
-        await supabase.auth.signOut()
-        showToast("Your account is pending admin verification.", "info")
-        return
+        await supabase.auth.signOut();
+        showToast("Your account is pending admin verification.", "info");
+        return;
       }
 
       // Store combined auth + profile
-      const session = signInData.session
+      const session = signInData.session;
       const userInfo = {
         id: authUser.id,
         email: authUser.email,
         ...profile,
         session,
-      }
-      console.log(userInfo)
+      };
+      console.log(userInfo);
 
-      const greetingName = profile?.first_name || authUser.email || "there"
-      
+      const greetingName = profile?.first_name || authUser.email || "there";
+
       // Navigate based on role
       if (profile.role === "user") {
-        setCurrentUser(userInfo)
-        navigation.navigate("Dashboard")
+        setCurrentUser(userInfo);
+        navigation.navigate("Dashboard");
       } else {
-        showToast("Unknown role — cannot log in.")
+        showToast("Unknown role — cannot log in.");
       }
     } catch (err) {
-      console.error("Login error:", err.message)
-      showToast("Login failed: " + err.message)
+      console.error("Login error:", err.message);
+      showToast("Login failed: " + err.message);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const sendEmailOtp = async () => {
     if (!email) {
-      showToast("Please enter your email")
-      return
+      showToast("Please enter your email");
+      return;
     }
 
     try {
-      setLoading(true)
+      setLoading(true);
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false },
-      })
+      });
 
-      if (error) throw error
+      if (error) throw error;
 
-      setEmailOtpSent(true)
-      showToast(`OTP sent to ${email}`, "success")
+      setEmailOtpSent(true);
+      showToast(`OTP sent to ${email}`, "success");
     } catch (err) {
-      console.error("OTP send error:", err.message)
-      showToast("Failed to send OTP: " + err.message)
+      console.error("OTP send error:", err.message);
+      showToast("Failed to send OTP: " + err.message);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const verifyEmailOtp = async () => {
     if (!email || !emailOtpCode) {
-      showToast("Enter your email and OTP code")
-      return
+      showToast("Enter your email and OTP code");
+      return;
     }
 
     try {
-      setLoading(true)
+      setLoading(true);
 
       // If OTP hasn't been sent yet, send it first
       if (!emailOtpSent) {
         const { error: sendError } = await supabase.auth.signInWithOtp({
           email,
           options: { shouldCreateUser: false },
-        })
+        });
 
-        if (sendError) throw sendError
-        setEmailOtpSent(true)
-        showToast(`OTP sent to ${email}`, "success")
-        return
+        if (sendError) throw sendError;
+        setEmailOtpSent(true);
+        showToast(`OTP sent to ${email}`, "success");
+        return;
       }
 
       const { data, error } = await supabase.auth.verifyOtp({
         email,
         token: emailOtpCode,
         type: "email",
-      })
+      });
 
-      if (error) throw error
+      if (error) throw error;
 
-      const authUser = data?.user
-      let userId
-      let userEmail
+      const authUser = data?.user;
+      let userId;
+      let userEmail;
 
       if (authUser) {
-        userId = authUser.id
-        userEmail = authUser.email
+        userId = authUser.id;
+        userEmail = authUser.email;
       } else {
-        const { data: userData, error: userErr } = await supabase.auth.getUser()
+        const { data: userData, error: userErr } =
+          await supabase.auth.getUser();
         if (userErr || !userData?.user) {
-          throw new Error(userErr?.message || "No user in session")
+          throw new Error(userErr?.message || "No user in session");
         }
-        userId = userData.user.id
-        userEmail = userData.user.email
+        userId = userData.user.id;
+        userEmail = userData.user.email;
       }
 
       const { data: profile, error: profileError } = await supabase
         .from("users")
         .select("*")
         .eq("id", userId)
-        .maybeSingle()
+        .maybeSingle();
 
-      if (profileError) throw profileError
+      if (profileError) throw profileError;
 
       if (!profile?.role) {
-        throw new Error("No role assigned to this account")
+        throw new Error("No role assigned to this account");
       }
 
       // NEW: Check if user is banned
       if (profile.role === "banned") {
         // Sign out the user immediately
-        await supabase.auth.signOut()
-        showToast("Your account has been banned. Please contact support for assistance.", "error")
-        return
+        await supabase.auth.signOut();
+        showToast(
+          "Your account has been banned. Please contact support for assistance.",
+          "error"
+        );
+        return;
       }
 
       if (profile.role === "admin") {
         // Sign out the user immediately
-        await supabase.auth.signOut()
-        showToast("Admin account is not available in mobile", "warning")
-        return
+        await supabase.auth.signOut();
+        showToast("Admin account is not available in mobile", "warning");
+        return;
       }
 
       if (profile.role === "unverified") {
         // Sign out unverified users too
-        await supabase.auth.signOut()
-        showToast("Your account is pending admin verification.", "info")
-        return
+        await supabase.auth.signOut();
+        showToast("Your account is pending admin verification.", "info");
+        return;
       }
 
       const userInfo = {
         id: userId,
         email: userEmail,
         ...profile,
-      }
-      console.log(userInfo)
+      };
+      console.log(userInfo);
 
-      showToast("Signed in successfully with email OTP", "success")
+      showToast("Signed in successfully with email OTP", "success");
 
       if (profile.role === "user") {
-        setCurrentUser(userInfo)
-        navigation.navigate("Dashboard")
+        setCurrentUser(userInfo);
+        navigation.navigate("Dashboard");
       } else {
-        showToast("Unknown role — cannot log in.")
+        showToast("Unknown role — cannot log in.");
       }
     } catch (err) {
-      console.error("OTP verify error:", err.message)
-      showToast("Failed to verify OTP: " + err.message)
+      console.error("OTP verify error:", err.message);
+      showToast("Failed to verify OTP: " + err.message);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const resetEmailOtp = () => {
-    setEmail("")
-    setEmailOtpCode("")
-    setEmailOtpSent(false)
-  }
+    setEmail("");
+    setEmailOtpCode("");
+    setEmailOtpSent(false);
+  };
 
   return (
     <KeyboardAvoidingView
@@ -272,7 +279,10 @@ const Login = () => {
       {/* Top Section */}
       <View style={styles.topSection}>
         <View style={{ alignItems: "center" }}>
-          <Image source={require("../../../assets/logo.png")} style={styles.logo} />
+          <Image
+            source={require("../../../assets/logo.png")}
+            style={styles.logo}
+          />
           <Text style={styles.rentAllText}>RentAll</Text>
         </View>
       </View>
@@ -288,19 +298,35 @@ const Login = () => {
           {/* Login Method Selector */}
           <View style={styles.methodSelector}>
             <TouchableOpacity
-              style={[styles.methodButton, loginMethod === "password" && styles.methodButtonActive]}
+              style={[
+                styles.methodButton,
+                loginMethod === "password" && styles.methodButtonActive,
+              ]}
               onPress={() => setLoginMethod("password")}
             >
-              <Text style={[styles.methodButtonText, loginMethod === "password" && styles.methodButtonTextActive]}>
+              <Text
+                style={[
+                  styles.methodButtonText,
+                  loginMethod === "password" && styles.methodButtonTextActive,
+                ]}
+              >
                 Password
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.methodButton, loginMethod === "email_otp" && styles.methodButtonActive]}
+              style={[
+                styles.methodButton,
+                loginMethod === "email_otp" && styles.methodButtonActive,
+              ]}
               onPress={() => setLoginMethod("email_otp")}
             >
-              <Text style={[styles.methodButtonText, loginMethod === "email_otp" && styles.methodButtonTextActive]}>
+              <Text
+                style={[
+                  styles.methodButtonText,
+                  loginMethod === "email_otp" && styles.methodButtonTextActive,
+                ]}
+              >
                 Email OTP
               </Text>
             </TouchableOpacity>
@@ -326,7 +352,7 @@ const Login = () => {
           {loginMethod === "password" && (
             <View>
               <Text style={styles.text}>Password</Text>
-              <View style={{ position: 'relative' }}>
+              <View style={{ position: "relative" }}>
                 <TextInput
                   placeholder="Password"
                   placeholderTextColor="#bebebeff"
@@ -337,7 +363,7 @@ const Login = () => {
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
-                  style={{ position: 'absolute', right: 15, top: 12 }}
+                  style={{ position: "absolute", right: 15, top: 12 }}
                 >
                   <Image
                     source={
@@ -354,7 +380,11 @@ const Login = () => {
                 onPress={handlePasswordLogin}
                 disabled={loading}
               >
-                {loading ? <ActivityIndicator color="white" /> : <Text style={styles.loginButtonText}>Sign In</Text>}
+                {loading ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text style={styles.loginButtonText}>Sign In</Text>
+                )}
               </TouchableOpacity>
             </View>
           )}
@@ -369,7 +399,11 @@ const Login = () => {
                   onPress={sendEmailOtp}
                   disabled={loading}
                 >
-                  {loading ? <ActivityIndicator color="white" /> : <Text style={styles.loginButtonText}>Send OTP</Text>}
+                  {loading ? (
+                    <ActivityIndicator color="white" />
+                  ) : (
+                    <Text style={styles.loginButtonText}>Send OTP</Text>
+                  )}
                 </TouchableOpacity>
               ) : (
                 // Verify OTP Step
@@ -385,7 +419,10 @@ const Login = () => {
                     maxLength={6}
                   />
                   <TouchableOpacity
-                    style={[styles.loginButton, loading && styles.buttonDisabled]}
+                    style={[
+                      styles.loginButton,
+                      loading && styles.buttonDisabled,
+                    ]}
                     onPress={verifyEmailOtp}
                     disabled={loading}
                   >
@@ -396,7 +433,10 @@ const Login = () => {
                     )}
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.changeEmailButton} onPress={resetEmailOtp}>
+                  <TouchableOpacity
+                    style={styles.changeEmailButton}
+                    onPress={resetEmailOtp}
+                  >
                     <Text style={styles.changeEmailText}>Change Email</Text>
                   </TouchableOpacity>
                 </View>
@@ -420,10 +460,10 @@ const Login = () => {
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
-  )
-}
+  );
+};
 
-export default Login
+export default Login;
 
 const styles = StyleSheet.create({
   container: {
@@ -604,4 +644,4 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#FFAB00",
   },
-})
+});
